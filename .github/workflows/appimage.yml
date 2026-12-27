@@ -2,6 +2,8 @@ name: AppImage
 # Builds GHelper-Linux-x86_64.AppImage. On a published release it is attached to that release, which is what the
 # in-app updater downloads. "Run workflow" builds one as a workflow artifact to try out.
 on:
+  push:
+    tags: ["v*"]
   release:
     types: [published]
   workflow_dispatch:
@@ -64,7 +66,7 @@ jobs:
             test "$(ls /tmp/shots/$fx | wc -l)" -ge 10
           done
   release:
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
     needs: [build, distros]
     runs-on: ubuntu-latest
     steps:
@@ -73,20 +75,27 @@ jobs:
           sparse-checkout: packaging/release-install.md
           sparse-checkout-cone-mode: false
           path: src
-      - name: Put the install and uninstall commands at the top of the release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="${{ github.event.release.tag_name }}"
-          body=$(gh release view "$tag" --repo "${{ github.repository }}" --json body -q .body)
-          if ! grep -q "^## Uninstall" <<<"$body"; then
-            { cat src/packaging/release-install.md; printf '%s\n' "$body"; } > notes.md
-            gh release edit "$tag" --repo "${{ github.repository }}" --notes-file notes.md
-          fi
       - uses: actions/download-artifact@v4
         with:
           name: appimage
-      - name: Attach to the release
+      - name: Create or update release and attach AppImage
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" GHelper-Linux-x86_64.AppImage GHelper-Linux-x86_64.AppImage.sha256 --clobber --repo "${{ github.repository }}"
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            tag="${{ github.event.release.tag_name }}"
+            body=$(gh release view "$tag" --repo "${{ github.repository }}" --json body -q .body)
+            if ! grep -q "^## Uninstall" <<<"$body"; then
+              { cat src/packaging/release-install.md; printf '%s\n' "$body"; } > notes.md
+              gh release edit "$tag" --repo "${{ github.repository }}" --notes-file notes.md
+            fi
+            gh release upload "$tag" GHelper-Linux-x86_64.AppImage GHelper-Linux-x86_64.AppImage.sha256 --clobber --repo "${{ github.repository }}"
+          else
+            tag="${{ github.ref_name }}"
+            if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+              gh release upload "$tag" GHelper-Linux-x86_64.AppImage GHelper-Linux-x86_64.AppImage.sha256 --clobber --repo "${{ github.repository }}"
+            else
+              gh release create "$tag" GHelper-Linux-x86_64.AppImage GHelper-Linux-x86_64.AppImage.sha256 \
+                --title "$tag" --notes-file src/packaging/release-install.md --repo "${{ github.repository }}"
+            fi
+          fi
