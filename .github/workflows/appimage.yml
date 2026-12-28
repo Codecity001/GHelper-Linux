@@ -81,6 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ github.ref_name }}"
+          git -C src fetch --force --no-tags origin "refs/tags/$tag:refs/tags/$tag"
           {
             cat src/packaging/release-install.md
             body=$(git -C src tag -l --format='%(contents)' "$tag")
