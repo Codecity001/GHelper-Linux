@@ -17,7 +17,7 @@ from PySide6.QtCore import QObject, Signal
 from .. import __version__
 
 log = logging.getLogger("ghelper")
-REPO = "Bansaidnes/GHelper-Linux"
+REPO = "Codecity001/GHelper-Linux"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 INTERVAL = 55 * 60          # a little under the tray's hourly timer, so each tick really asks GitHub
