@@ -68,8 +68,8 @@ class App:
         from .ui.settings import SettingsWindow
         # fans/extra/slash/updates/matrix/handheld/mouse/overlay windows are managed by the main window
         self.main = SettingsWindow(self.ctl, quit_app=self.quit, autostart=self.autostart,
-                                   window_icon=theme.icon("standard.ico"))
-        self.main.setWindowIcon(theme.icon("standard.ico"))
+                                   window_icon=theme.icon("app.png"))
+        self.main.setWindowIcon(theme.icon("app.png"))
         self.main.toggle_overlay = self.toggle_overlay
         from .ui.setup_prompt import AppImageSetup
         self.setup = AppImageSetup(self.ctl, self.main)      # AppImage: user files now, root files when shown
@@ -474,7 +474,7 @@ def run_gui(show: bool) -> int:
     qapp.setApplicationName("G-Helper Linux")
     qapp.setQuitOnLastWindowClosed(False)
     qapp.setStyleSheet(theme.QSS)
-    qapp.setWindowIcon(theme.icon("standard.ico"))
+    qapp.setWindowIcon(theme.icon("app.png"))
     if not QSystemTrayIcon.isSystemTrayAvailable():
         show = True
     app = App(qapp)
