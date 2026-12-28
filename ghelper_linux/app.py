@@ -32,6 +32,16 @@ def is_dark() -> bool:
             return scheme == Qt.ColorScheme.Dark
     except AttributeError:
         pass
+    try:
+        import dbus
+        bus = dbus.SessionBus()
+        obj = bus.get_object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", introspect=False)
+        val = int(obj.get_dbus_method("Read", "org.freedesktop.portal.Settings")(
+            "org.freedesktop.appearance", "color-scheme", timeout=1))
+        if val in (1, 2):
+            return val == 1
+    except Exception:  # noqa: BLE001
+        pass
     return QGuiApplication.palette().window().color().lightness() < 128
 
 
