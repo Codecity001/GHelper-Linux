@@ -81,9 +81,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ github.ref_name }}"
+          {
+            cat src/packaging/release-install.md
+            body=$(git -C src tag -l --format='%(contents)' "$tag")
+            if [ -n "$body" ]; then
+              printf '\n## Changes\n\n%s\n' "$body"
+            fi
+          } > notes.md
           if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file notes.md --repo "${{ github.repository }}"
             gh release upload "$tag" GHelper-Linux-x86_64.AppImage GHelper-Linux-x86_64.AppImage.sha256 --clobber --repo "${{ github.repository }}"
           else
             gh release create "$tag" GHelper-Linux-x86_64.AppImage GHelper-Linux-x86_64.AppImage.sha256 \
-              --title "$tag" --notes-file src/packaging/release-install.md --repo "${{ github.repository }}"
+              --title "$tag" --notes-file notes.md --repo "${{ github.repository }}"
           fi
