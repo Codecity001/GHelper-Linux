@@ -67,6 +67,27 @@ Auto Apply values are written again after a mode switch, at start-up, when you p
 
 **Factory Defaults** in the Fans and Power window also clears the mode's temperature limit and undervolt values and resets what was applied.
 
+### Reading current limits
+
+Clicking **Read Limits** queries the CPU's active power and thermal limits (`SPL`, `sPPT`, `fPPT`, `APU sPPT`, `CPU Temp`, `Skin Temp`) with `ryzenadj --info`.
+
+Writing limits through `ryzenadj` uses PCI config space and works with `ryzenadj` alone. Reading the live SMU power table requires reading physical memory, which standard Linux kernels block (`CONFIG_STRICT_DEVMEM=y`). Without extra setup:
+
+- On laptops with `asus-armoury` power attributes, **Read Limits** falls back to showing the current firmware PPT limits (`SPL`, `sPPT`, `fPPT`) along with a note on enabling live SMU reads.
+- On laptops without `asus-armoury`, it reports that live SMU reading is unavailable.
+
+To enable full live SMU reading (including `CPU Temp` and sub-minimum `ryzenadj` limits), use one of these options:
+
+1. **Install the `ryzen_smu` kernel module (recommended):**
+   - **Arch / CachyOS / Manjaro:** install `ryzen_smu-dkms-git` from the AUR, then load it:
+     ```bash
+     sudo modprobe ryzen_smu
+     echo ryzen_smu | sudo tee /etc/modules-load.d/ryzen_smu.conf
+     ```
+   - **Fedora, Ubuntu/Debian, openSUSE, and others:** build and install the DKMS module from [leogx9r/ryzen_smu](https://github.com/leogx9r/ryzen_smu), then run the two commands above.
+   - If Secure Boot is enabled, sign the DKMS module with your MOK key.
+2. **Add `iomem=relaxed` to your kernel boot parameters** and reboot. This allows `ryzenadj --info` to read `/dev/mem` without `ryzen_smu`, though it relaxes `/dev/mem` restrictions system-wide and is still blocked when kernel lockdown (Secure Boot) is active.
+
 ## Power limits through ryzenadj
 
 On an AMD laptop that does not expose the ASUS power limit attributes in firmware, the PL1, PL2 and fPPT sliders still appear, and their values go through `ryzenadj` (`--stapm-limit`, `--slow-limit`, `--fast-limit`). The limits are applied only when all three are inside the model's range. See [Power limits](features/fans-and-power.md#power-limits).

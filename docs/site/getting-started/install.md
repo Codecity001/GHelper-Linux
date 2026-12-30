@@ -75,7 +75,7 @@ The AppImage has no GLib main loop for Python, so the XDG GlobalShortcuts portal
 | Required for GPU modes | `cardwire` (the `cardwired` daemon) | Eco, Standard and Optimized. From [cardwire](https://github.com/OpenGamingCollective/cardwire); installed for you on CachyOS and on Fedora with Terra. |
 | Optional | numpy | Faster audio analysis for audio-reactive lighting. |
 | Optional | python-evdev | Used for hotkey decoding. |
-| Optional | `ryzenadj` | AMD power limits and Curve Optimizer. |
+| Optional | `ryzenadj` | AMD power limits, Curve Optimizer, and Read Limits (live SMU reading also needs `ryzen_smu` or `iomem=relaxed`; see [AMD tuning](features/amd-tuning.md#reading-current-limits)). |
 | Optional | MangoHud | FPS limit on the ROG Ally. |
 | Optional | `gcc`, `make` and the Wayland client headers | Build the keyboard backlight idle helper. |
 | Optional | `pkexec` (polkit) | Needed for settings that write as root. |
