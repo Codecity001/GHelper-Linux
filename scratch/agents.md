@@ -63,3 +63,4 @@ After committing a feature or fix on `fork-additions` and rebasing `myfork`:
 1. Confirm `git status` is clean and `git log --oneline --decorate main..myfork` shows the expected clean linear stack.
 2. Update `scratch/codebase.md` (Section 3 & Section 4 `[Fork]` table) if files or fork capabilities changed.
 3. Update `scratch/future_plans.md` if a planned item was completed or refined.
+4. **Always mirror `scratch/` to `G14_cachy`**: Whenever any file in `scratch/` changes, copy it to `/mnt/G14_linux/G14_cachy/ghelper-linux/scratch/` (e.g. `mkdir -p /mnt/G14_linux/G14_cachy/ghelper-linux/scratch && cp -a scratch/. /mnt/G14_linux/G14_cachy/ghelper-linux/scratch/`) and commit/push `G14_cachy` too so a backup copy always lives alongside the system configs.

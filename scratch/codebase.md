@@ -75,7 +75,7 @@ GHelper-Linux/
 | File | Tag | What Our Fork Changes (`myfork` only) |
 | :--- | :--- | :--- |
 | `.github/workflows/appimage.yml`, `get.sh`, `packaging/release-install.md`, `ghelper_linux/services/update_check.py`, `tests/test_shell.py` | `[Fork]` | Triggers AppImage release CI on `v*` tag pushes (fetches annotated tag body into release notes) and points `get.sh`, release notes, and the in-app updater to `Codecity001/GHelper-Linux`. |
-| `scratch/codebase.md`, `scratch/agents.md`, `scratch/future_plans.md` | `[Fork]` | Agent codebase map, workspace guardrails, PR review lessons, and feature roadmap. |
+| `scratch/codebase.md`, `scratch/agents.md`, `scratch/future_plans.md` | `[Fork]` | Agent codebase map, workspace guardrails, PR review lessons, and feature roadmap. **Always mirrored** to `/mnt/G14_linux/G14_cachy/ghelper-linux/scratch/` whenever updated. |
 
 *(All previous fork features — Niri display backend + `ghelper-gamma`, sub-minimum AMD `ryzenadj` PPT limits, hiding GPU tab in Eco mode, GA403 Dolby speakers + ALSA pinning, AMD APU `uma/` iGPU detection, native 256 px `app.png` icon, and XDG portal dark-theme detection — have been merged upstream in PR #7 and PR #8.)*
 
