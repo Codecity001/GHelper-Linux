@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-line install of the G-Helper Linux AppImage:
 #
-#   curl -fsSL https://raw.githubusercontent.com/Bansaidnes/GHelper-Linux/main/get.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/Bansaidnes/GHelper-Linux/main/get.sh | bash -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/Codecity001/GHelper-Linux/myfork/get.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Codecity001/GHelper-Linux/myfork/get.sh | bash -s -- --uninstall
 #
 # Run it as your normal user, not with sudo: it asks for sudo itself, once, for the root helper and udev rules.
 # It downloads the latest release's AppImage to ~/Applications (GHELPER_DIR to change), checks it against the
@@ -13,7 +13,7 @@ set -euo pipefail
 # command runs, so nothing can read the rest of it from stdin.
 main() {
 
-REPO=Bansaidnes/GHelper-Linux
+REPO=Codecity001/GHelper-Linux
 NAME=GHelper-Linux-x86_64.AppImage
 BASE="${GHELPER_URL:-https://github.com/$REPO/releases/latest/download}"
 DIR="${GHELPER_DIR:-$HOME/Applications}"

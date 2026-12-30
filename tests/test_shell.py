@@ -172,7 +172,7 @@ def test_version_parsing():
     assert not uc.is_newer("0.1.0", "0.1.0") and not uc.is_newer("0.1", "0.1.0") and not uc.is_newer("", "0.1.0")
     assert uc.label("0.1.0", None) == "Version: 0.1.0"
     assert uc.label("0.1.0", "v0.2.0") == "Download Update: 0.1.0 → 0.2.0"
-    assert uc.RELEASES_URL == "https://github.com/Bansaidnes/GHelper-Linux/releases"
+    assert uc.RELEASES_URL == "https://github.com/Codecity001/GHelper-Linux/releases"
 
 
 def test_update_checker_cache_and_opt_out(monkeypatch):
