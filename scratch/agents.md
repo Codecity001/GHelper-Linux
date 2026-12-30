@@ -47,11 +47,11 @@ Before editing any file:
   ```bash
   make -C gamma-helper clean && make -C gamma-helper
   ```
-- **Restarting G-Helper live**: Never kill `ghelper-linux-speakers.service` (`--speakers-daemon`) and never match your own shell with `pgrep`/`pkill`:
+- **Restarting G-Helper live**: Never kill `ghelper-linux-speakers.service` (`--speakers-daemon`), never match your own shell with `pgrep`/`pkill`, and **always** launch with `--tray --show` via `systemd-run --user` (not `nohup ... &`, which dies when the command shell exits), then verify in a separate command with `ps -ef | grep -E "[g]helper_linux"`:
   ```bash
-  pids=$(pgrep -f "[p]ython3 -m ghelper_linux --tray" || true)
+  pids=$(pgrep -f "[m] ghelper_linux --tray" || true)
   [ -n "$pids" ] && kill $pids && sleep 1
-  nohup /home/g14/.local/bin/ghelper-linux --tray >/dev/null 2>&1 &
+  systemd-run --user --collect --description="G-Helper Linux" /home/g14/.local/bin/ghelper-linux --tray --show
   ```
 - **Root helper updates**: If `helper/ghelper-linux-helper` changes, remind the user to install it to `/usr/local/libexec/ghelper-linux-helper` (never run blocking `sudo` commands directly).
 - **Hardware / Drive Safety**: Never write to or modify anything on `/run/media/g14/Disk` (internal Windows NVMe — strictly read-only reference).

@@ -104,3 +104,32 @@ GHelper-Linux/
 
 ### Cross-Cutting Completeness (PR #7 → `b6102a5`)
 - **Check every compositor dispatch site and every packaging target.** When adding a desktop backend, also wire `backend/toggles.py` (e.g. `screen_off()` → `niri msg action power-off-monitors`). When adding a compiled helper binary (`gamma-helper`), wire *all* build/install paths: `install.sh`, `packaging/appimage/build.sh`, and `packaging/aur/PKGBUILD`.
+
+---
+
+## 6. Local AppImage Update, Launch & Verification
+
+- **Install / Update from a Fork Release** (no `sudo` needed; replaces `~/Applications/GHelper-Linux-x86_64.AppImage` atomically after SHA-256 verification):
+  ```bash
+  tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT
+  base="https://github.com/Codecity001/GHelper-Linux/releases/download/<tag>"
+  curl -fL -o "$tmp/GHelper-Linux-x86_64.AppImage" "$base/GHelper-Linux-x86_64.AppImage"
+  curl -fL -o "$tmp/GHelper-Linux-x86_64.AppImage.sha256" "$base/GHelper-Linux-x86_64.AppImage.sha256"
+  (cd "$tmp" && sha256sum -c GHelper-Linux-x86_64.AppImage.sha256)
+  chmod +x "$tmp/GHelper-Linux-x86_64.AppImage"
+  mv -f "$tmp/GHelper-Linux-x86_64.AppImage" "$HOME/Applications/GHelper-Linux-x86_64.AppImage"
+  ```
+  *(If `helper/ghelper-linux-helper` or systemd units changed, remind the user to click **Update system files** in the UI or run `sudo /home/g14/.local/bin/ghelper-linux --install-system`.)*
+- **Restart & Launch (ALWAYS use `--tray --show` via `systemd-run --user`):**
+  - Never use `nohup ... &` from a command shell — the child exits when the shell closes.
+  - Never kill `ghelper-linux-speakers.service` (`--speakers-daemon`).
+  ```bash
+  pids=$(pgrep -f "[m] ghelper_linux --tray" || true)
+  [ -n "$pids" ] && kill $pids && sleep 1
+  systemd-run --user --collect --description="G-Helper Linux" /home/g14/.local/bin/ghelper-linux --tray --show
+  ```
+- **Verify Running:** Always confirm in a **separate** command after launch that the process stayed alive under `systemd --user` and reports the expected version:
+  ```bash
+  ps -ef | grep -E "[g]helper_linux"
+  /home/g14/.local/bin/ghelper-linux --version
+  ```
