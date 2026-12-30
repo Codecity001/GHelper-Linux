@@ -11,7 +11,7 @@ the unprivileged app sends is trusted.
   ghelper-linux-helper serial                            print the laptop serial number
   ghelper-linux-helper restore                           re-apply saved NVIDIA settings (boot/resume)
   ghelper-linux-helper write <path> <value>              write one allowlisted ASUS/power sysfs attribute
-  ghelper-linux-helper ryzenadj <--flag value ...>       allowlisted ryzenadj flags, integer values only
+  ghelper-linux-helper ryzenadj <--flag value ...|--info> allowlisted ryzenadj flags, or --info to read limits
       (--stapm/fast/slow/apu-slow-limit in mW, --tctl-temp in degC, --set-coall/--set-cogfx in 0x100000 steps)
   ghelper-linux-helper xgm <on|on2|off>                  XG Mobile on/off without a reboot: starts
       ghelper-linux-xgm@<mode>.service (which runs xgm-switch) and prints its result
@@ -425,10 +425,12 @@ INT_RE = re.compile(r"-?[0-9]{1,9}")
 
 
 def validate_ryzenadj(args):
-    """Accept `--flag value` or `--flag=value` for allowlisted flags only; return a clean argv tail."""
+    """Accept `--info` (read-only) or `--flag value` / `--flag=value` for allowlisted flags only; return a clean argv tail."""
     out, i = [], 0
     if not args:
         raise WriteRefused("no ryzenadj arguments")
+    if args == ["--info"]:
+        return ["--info"]
     while i < len(args):
         a = args[i]
         if "=" in a:

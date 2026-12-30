@@ -619,6 +619,21 @@ class FansWindow(QWidget):
         self.check_uv.toggled.connect(self.toggle_uv)
         b2.addWidget(self.check_uv)
         al.addWidget(box2)
+        box3 = QWidget()                                # Read Limits (G-Helper Advanced tab)
+        b3 = QVBoxLayout(box3)
+        b3.setContentsMargins(px(15), 0, px(15), px(10))
+        b3.setSpacing(px(8))
+        self.btn_read_limits = RButton("Read Limits", secondary=True, radius=2, height=px(46))
+        self.btn_read_limits.setToolTip("Read current CPU power and thermal limits from the SMU (ryzenadj --info)")
+        self.btn_read_limits.clicked.connect(self.read_limits)
+        b3.addWidget(self.btn_read_limits)
+        self.lab_limits = QLabel("")
+        self.lab_limits.setObjectName("limits")
+        self.lab_limits.setWordWrap(True)
+        self.lab_limits.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.lab_limits.hide()
+        b3.addWidget(self.lab_limits)
+        al.addWidget(box3)
         al.addStretch(1)
         return adv
 
@@ -1344,6 +1359,7 @@ class FansWindow(QWidget):
         theme.enable(self.check_uv, bool(mc.get("auto_uv")),
                      "Click Apply first: Auto Apply is off until the new values are applied")
         self.check_uv.blockSignals(False)
+        self.lab_limits.hide()
 
     def advanced_scroll(self, _v=None):
         """AdvancedScroll: moving a slider turns Auto Apply off until Apply is clicked."""
@@ -1372,6 +1388,42 @@ class FansWindow(QWidget):
         self.mc()["auto_uv"] = bool(on)
         self.ctl.save()
         self._run(lambda: self.ctl.auto_ryzen(self.mode), "Applying Ryzen settings")
+
+    def read_limits(self):
+        self.btn_read_limits.setEnabled(False)
+        self.lab_limits.setText("Reading limits...")
+        self.lab_limits.show()
+
+        def work():
+            try:
+                return True, ryzen.read_limits()
+            except Exception as e:  # noqa: BLE001
+                msg = str(e)
+                if "ryzen_smu" in msg or "/dev/mem" in msg:
+                    return False, msg
+                raise
+
+        def shown(res):
+            self.btn_read_limits.setEnabled(True)
+            ok, text = res
+            if ok:
+                self.lab_limits.setText(text)
+                self.lab_limits.show()
+                return
+            fw = self.ctl.firmware_power_limits()
+            hint = "Live SMU reading needs the ryzen_smu kernel module or the iomem=relaxed kernel parameter."
+            if fw:
+                self.lab_limits.setText(f"Firmware: {fw}\n{hint}")
+                self.lab_limits.show()
+            else:
+                self.lab_limits.hide()
+                self._err("Reading Ryzen limits", hint)
+
+        def failed():
+            self.btn_read_limits.setEnabled(True)
+            self.lab_limits.hide()
+
+        self._bg(work, "Reading Ryzen limits", done=shown, failed=failed)
 
     # ================================================================== GPU
     def init_gpu(self):

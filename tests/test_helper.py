@@ -165,7 +165,9 @@ def test_find_nvidia_bdf(helper, fake):
 def test_ryzenadj_validation(helper):
     assert helper.validate_ryzenadj(["--stapm-limit", "45000", "--set-coall=-20"]) == \
         ["--stapm-limit=45000", "--set-coall=-20"]
-    for bad in (["--stapm-limit"], ["--stapm-limit", "x"], ["--power-saving"], ["--info"], ["--tctl-temp=9;ls"],
+    assert helper.validate_ryzenadj(["--info"]) == ["--info"]
+    for bad in (["--stapm-limit"], ["--stapm-limit", "x"], ["--power-saving"], ["-i"],
+                ["--info", "--stapm-limit=45000"], ["--tctl-temp=9;ls"],
                 ["--slow-limit", "1", "--dump-table"], [], ["--stapm-limit", "0x10"], ["-q"]):
         with pytest.raises(helper.WriteRefused):
             helper.validate_ryzenadj(bad)

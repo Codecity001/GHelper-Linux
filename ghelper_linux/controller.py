@@ -761,6 +761,23 @@ class Controller:
         except Exception as e:  # noqa: BLE001
             log.warning("ryzenadj reset: %s", e)
 
+    def firmware_power_limits(self) -> str:
+        """Current CPU PPT limits reported by asus-armoury firmware attributes (GUI-thread safe)."""
+        keys = self.armoury_keys()
+        fw = []
+        for key, label in (("ppt_pl1_spl", "SPL"), ("ppt_pl2_sppt", "sPPT"),
+                           ("ppt_pl3_fppt", "fPPT"), ("ppt_apu_sppt", "APU sPPT")):
+            attr = power.resolve(key, keys)
+            if not attr:
+                continue
+            try:
+                cur = self.armoury.get(attr).value
+            except Exception:  # noqa: BLE001
+                continue
+            if cur is not None:
+                fw.append(f"{label}: {cur} W")
+        return " · ".join(fw)
+
     # ------------------------------------------------------------ fan calibration (FanSensorControl)
     calibrating = False         # mode changes wait while the fans run at full speed for a calibration
 

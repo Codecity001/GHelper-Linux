@@ -47,7 +47,6 @@ Each area also lists what is ported but **untested on real hardware** (developme
 - **Manual mode for G733** (`app/Mode/ModeControl.cs` manual fan mode): there is no kernel interface for it.
 - **StatusMode / mode_command hooks** (`app/Mode/ModeControl.cs`): the Windows status LEDs and the
   per-mode shell commands are not ported.
-- **Ryzen "Read Limits"** (`app/Ryzen/RyzenControl.cs`): needs `ryzenadj -i`, which the helper refuses.
 - **Per-core Curve Optimizer** (`cpu_uv_cores`, `app/Pawn/RyzenSmu.cs` SetCoPer): upstream sets it from config
   only, with no UI. ryzenadj applies one `--set-coper` per run, and Raphael needs CCD-encoded selectors.
   Untestable without hardware, so only the all-core and iGPU offsets are ported.

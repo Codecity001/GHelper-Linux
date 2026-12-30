@@ -176,6 +176,47 @@ def test_ryzen_apply_never_runs_under_fake_root(monkeypatch):
     monkeypatch.setattr(sysfs, "ROOT", str(FIX / "amd_ga403"))
     with pytest.raises(sysfs.SysfsError):
         ryzen.apply(stapm=30)
+    with pytest.raises(sysfs.SysfsError):
+        ryzen.info()
+
+
+def test_ryzen_parse_and_format_limits():
+    sample = """
+CPU Family: Strix Point
+SMU BIOS Interface Version: 11
+|        Name         |   Value   |     Parameter      |
+|---------------------|-----------|--------------------|
+| STAPM LIMIT         |    55.000 | stapm-limit        |
+| PPT LIMIT FAST      |    80.000 | fast-limit         |
+| PPT LIMIT SLOW      |    65.500 | slow-limit         |
+| PPT LIMIT APU       |     0.000 | apu-slow-limit     |
+| THM LIMIT CORE      |    95.000 | tctl-temp          |
+| STT LIMIT APU       |       nan | apu-skin-temp      |
+"""
+    metrics = ryzen.parse_info(sample)
+    assert metrics == {
+        "STAPM LIMIT": 55.0,
+        "PPT LIMIT FAST": 80.0,
+        "PPT LIMIT SLOW": 65.5,
+        "PPT LIMIT APU": 0.0,
+        "THM LIMIT CORE": 95.0,
+    }
+    assert ryzen.format_limits(metrics) == "SPL: 55 W · sPPT: 65.5 W · fPPT: 80 W\nCPU Temp: 95°C"
+    metrics["PPT LIMIT APU"] = 45.0
+    metrics["STT LIMIT APU"] = 65.0
+    assert ryzen.format_limits(metrics) == (
+        "SPL: 55 W · sPPT: 65.5 W · fPPT: 80 W · APU sPPT: 45 W\n"
+        "CPU Temp: 95°C · Skin Temp: 65°C"
+    )
+    assert "No power or temperature limits" in ryzen.format_limits({})
+
+
+def test_firmware_power_limits_summary(ctl, monkeypatch):
+    c = ctl("amd_ga403")
+    out = c.firmware_power_limits()
+    assert out == "SPL: 80 W · sPPT: 110 W"
+    monkeypatch.setattr(c, "armoury_keys", lambda: [])
+    assert c.firmware_power_limits() == ""
 
 
 # ------------------------------------------------------------------ amdgpu

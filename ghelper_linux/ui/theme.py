@@ -49,6 +49,10 @@ QLabel#value {{ font-weight: bold; }}
 QLabel#tip, QLabel#gray {{ color: {GRAY_TEXT}; }}
 QLabel#dark {{ color: {CONTROL_DARK}; }}
 QLabel#version {{ color: {CONTROL_DARK}; text-decoration: underline; }}
+QLabel#limits {{
+    background: {BUTTON_SECOND}; color: {FORE_MAIN}; border: 1px solid {BORDER_MAIN};
+    border-left: 3px solid {COLOR_STANDARD}; border-radius: 2px; padding: 6px 10px;
+}}
 QFrame#header {{ background: {BUTTON_SECOND}; }}
 QFrame#header QLabel, QFrame#header QWidget {{ background: transparent; }}
 QComboBox {{

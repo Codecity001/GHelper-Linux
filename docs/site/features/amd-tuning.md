@@ -19,7 +19,7 @@ This page applies to laptops with an AMD CPU only. The **Advanced** tab of the [
 
 Without `ryzenadj`, the Advanced tab shows a note that explains what to install.
 
-The helper accepts only these `ryzenadj` flags, with integer values: `--stapm-limit`, `--fast-limit`, `--slow-limit`, `--apu-slow-limit`, `--tctl-temp`, `--set-coall`, `--set-cogfx` and `--set-coper`. The app itself uses all of them except `--set-coper`.
+The helper accepts only `--info` (read-only) or these `ryzenadj` flags, with integer values: `--stapm-limit`, `--fast-limit`, `--slow-limit`, `--apu-slow-limit`, `--tctl-temp`, `--set-coall`, `--set-cogfx` and `--set-coper`. The app itself uses all of them except `--set-coper`.
 
 ## The Advanced tab
 
@@ -36,6 +36,7 @@ ghelper-linux --open fans --tab uv
 | Undervolting: iGPU | Curve Optimizer offset for the integrated GPU (`--set-cogfx`). | -30 to 0 |
 | Apply | Writes the current slider values once. | |
 | Auto Apply | Applies the values whenever the mode is applied. | |
+| Read Limits | Queries the current CPU power and thermal limits from the SMU (`ryzenadj --info`, requires `ryzen_smu` or `iomem=relaxed`; falls back to firmware PPT attributes when available). | |
 
 Values are kept for each [performance mode](features/performance-modes.md), so each mode can have its own undervolt.
 
@@ -81,7 +82,6 @@ The temperature limit for Intel CPUs has no Linux path either. See [Not ported](
 ## Not available on Linux
 
 - **Per-core Curve Optimizer.** Upstream sets it from the config file only, with no window. Only the all-core and iGPU offsets are ported.
-- **Reading the current limits** from the CPU. The helper refuses `ryzenadj --info`.
 - **Periodic re-apply** for Renoir and other mobile APUs.
 
 See [Not ported](reference/not-ported.md).

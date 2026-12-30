@@ -6,6 +6,8 @@ exactly what RyzenSmu.cs sends.
 """
 from __future__ import annotations
 
+import math
+
 from .. import sysfs
 from .power import cpu_name, is_amd_cpu
 
@@ -76,3 +78,59 @@ def apply(**kw) -> str:
     if sysfs.ROOT:
         raise sysfs.SysfsError("ryzenadj disabled under a fake sysfs root")
     return sysfs.run_helper("ryzenadj", *args)
+
+
+_POWER_FIELDS = (
+    ("STAPM LIMIT", "SPL", False),
+    ("PPT LIMIT SLOW", "sPPT", False),
+    ("PPT LIMIT FAST", "fPPT", False),
+    ("PPT LIMIT APU", "APU sPPT", True),
+)
+_THERM_FIELDS = (
+    ("THM LIMIT CORE", "CPU Temp", False),
+    ("STT LIMIT APU", "Skin Temp", True),
+)
+
+
+def info() -> str:
+    """Run `ryzenadj --info` via the root helper. Raises sysfs.SysfsError."""
+    if sysfs.ROOT:
+        raise sysfs.SysfsError("ryzenadj disabled under a fake sysfs root")
+    return sysfs.run_helper("ryzenadj", "--info")
+
+
+def parse_info(text: str) -> dict[str, float]:
+    """Parse the `| Name | Value | Parameter |` table from `ryzenadj --info`."""
+    out: dict[str, float] = {}
+    for line in text.splitlines():
+        parts = [p.strip() for p in line.split("|")]
+        if len(parts) < 4 or not parts[1]:
+            continue
+        try:
+            val = float(parts[2])
+        except ValueError:
+            continue
+        if math.isfinite(val):
+            out[parts[1]] = val
+    return out
+
+
+def format_limits(metrics: dict[str, float]) -> str:
+    """Format active SMU power and thermal limits from `parse_info()` for the Advanced tab."""
+    def _row(fields, unit):
+        items = []
+        for key, label, skip_zero in fields:
+            val = metrics.get(key)
+            if val is None or (skip_zero and val <= 0):
+                continue
+            num = f"{round(val, 1):g}"
+            items.append(f"{label}: {num}{unit}")
+        return " · ".join(items)
+
+    lines = [line for line in (_row(_POWER_FIELDS, " W"), _row(_THERM_FIELDS, "°C")) if line]
+    return "\n".join(lines) if lines else "No power or temperature limits reported by ryzenadj."
+
+
+def read_limits() -> str:
+    """Query live SMU power/thermal limits via `ryzenadj --info` and format them for display."""
+    return format_limits(parse_info(info()))
