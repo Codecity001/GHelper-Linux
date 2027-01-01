@@ -72,8 +72,9 @@ GHelper-Linux/
 
 ## 4. Key Fork-Only Files (`myfork`)
 
-| File | Tag | What Our Fork Changes (`myfork` only) |
+| File | Tag | What Our Fork Changes (`fork-additions` & `myfork`) |
 | :--- | :--- | :--- |
+| `ghelper_linux/backend/gpu_switch.py`, `packaging/ghelper-linux-dgpu-on.service`, `tests/test_gpu_switch.py`, `tests/test_xgm_helper.py` | `[Fork]` (`fork-additions`) | Restores saved `config.json["gpu_mode"]` (`eco`/`standard`) at startup after a 2 s settle delay (`RESTORE_DELAY_S`) when `gpu_auto` is off and the live mode differs (e.g. after Windows Eco → shutdown → Linux or `cardwired` falling back to Hybrid), and adds `RemainAfterExit=yes` to `ghelper-linux-dgpu-on.service` to prevent `start-limit-hit`. |
 | `.github/workflows/appimage.yml`, `get.sh`, `packaging/release-install.md`, `ghelper_linux/services/update_check.py`, `tests/test_shell.py` | `[Fork]` | Triggers AppImage release CI on `v*` tag pushes (fetches annotated tag body into release notes) and points `get.sh`, release notes, and the in-app updater to `Codecity001/GHelper-Linux`. |
 | `scratch/codebase.md`, `scratch/agents.md`, `scratch/future_plans.md` | `[Fork]` | Agent codebase map, workspace guardrails, PR review lessons, and feature roadmap. **Always mirrored** to `/mnt/G14_linux/G14_cachy/ghelper-linux/scratch/` whenever updated. |
 
