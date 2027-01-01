@@ -26,6 +26,7 @@ GAMUT_LABELS = {GAMUT_NATIVE: "Gamut: Native", GAMUT_SRGB: "Gamut: sRGB", GAMUT_
 DEFAULT, VIVID, EYECARE, DISABLED = 11, 13, 17, 18
 VIVO_NORMAL, VIVO_VIVID, VIVO_MANUAL, VIVO_EYECARE = 1, 2, 6, 7
 DEFAULT_TEMP = 50
+DIMMING_MIN, DIMMING_MAX = 40, 100
 EYECARE_K = 4500
 ICC_PREFIX = "ghelper-"
 
@@ -87,10 +88,18 @@ class VisualControl:
         return desktop.get()
 
     def available(self) -> bool:
-        """The desktop can load a display profile or Night Light, and there is a built-in panel."""
+        """The desktop can load a display profile, Night Light or gamma ramp, and there is a built-in panel."""
         try:
             d = self.d()
-            return bool(d.icc_supported() or d.night_light_supported()) and d.panel() is not None
+            return bool(d.icc_supported() or d.night_light_supported() or d.gamma_supported()) and d.panel() is not None
+        except DisplayError:
+            return False
+
+    def dimming_supported(self) -> bool:
+        """Software gamma dimming via ICC VCGT (KDE/GNOME/X11) or direct gamma control (Niri)."""
+        try:
+            d = self.d()
+            return bool(d.icc_supported() or d.gamma_supported()) and d.panel() is not None
         except DisplayError:
             return False
 
@@ -136,17 +145,27 @@ class VisualControl:
             g = GAMUT_NATIVE
         return v, int(self.store.get("color_temp", DEFAULT_TEMP)), g
 
+    def dimming(self) -> int:
+        try:
+            v = int(self.store.get("dimming", DIMMING_MAX))
+        except (TypeError, ValueError):
+            return DIMMING_MAX
+        return min(DIMMING_MAX, max(DIMMING_MIN, v))
+
     # ---------------------------------------------------------------- applying
     def _is(self, visual: int, *names: str) -> bool:
         return self.visual_modes().get(visual) in names
 
-    def plan(self, visual: int, temp: int, gamut: int) -> dict:
+    def plan(self, visual: int, temp: int, gamut: int, dimming: int = DIMMING_MAX) -> dict:
         """What the screen should look like for these settings (pure, no desktop calls except capability checks):
         {'profile': (gamut name, kelvin|None) | None, 'night_light': kelvin | None}."""
         d = self.d()
         if self._is(visual, "Disabled"):
             return {"profile": None, "night_light": None}
-        if self._is(visual, "Vivid") and temp == DEFAULT_TEMP and d.vivid_supported():
+        dim = min(DIMMING_MAX, max(DIMMING_MIN, int(dimming)))
+        if not (d.icc_supported() or d.gamma_supported()):
+            dim = DIMMING_MAX
+        if self._is(visual, "Vivid") and temp == DEFAULT_TEMP and dim == DIMMING_MAX and d.vivid_supported():
             # Vivid with a neutral white point: the panel's full gamut, colour management off
             return {"profile": None, "night_light": None, "vivid": True}
         g = GAMUT_NAMES.get(gamut, "native")
@@ -165,17 +184,21 @@ class VisualControl:
         elif kelvin is not None and not d.icc_supported() and d.color_temp_supported():
             night = kelvin
             kelvin = None
-        if g == "native" and kelvin is None:
-            return {"profile": None, "night_light": night}
-        return {"profile": (g, kelvin), "night_light": night}
+        need_profile = (g != "native") or (kelvin is not None) or (d.icc_supported() and dim < DIMMING_MAX)
+        out: dict = {"profile": (g, kelvin) if need_profile else None, "night_light": night}
+        if dim < DIMMING_MAX:
+            out["dimming"] = dim
+        return out
 
-    def profile_file(self, g: str, kelvin: int | None) -> Path:
+    def profile_file(self, g: str, kelvin: int | None, dimming: int = DIMMING_MAX) -> Path:
         e = self.edid()
         panel = self.panel()
-        gains = color.temperature_gains(panel, kelvin) if kelvin else None
-        name = f"{ICC_PREFIX}{e.id if e else 'panel'}-{g}-{kelvin or 0}.icc"
-        data = color.build_profile(panel, g, gains, description=f"G-Helper {g}" + (f" {kelvin}K" if kelvin else ""),
-                                   when=1767225600)
+        base = color.temperature_gains(panel, kelvin) if kelvin else None
+        gains = color.scale_gains(base, dimming / 100.0)
+        dim_suffix = f"-d{dimming}" if dimming < DIMMING_MAX else ""
+        name = f"{ICC_PREFIX}{e.id if e else 'panel'}-{g}-{kelvin or 0}{dim_suffix}.icc"
+        desc = f"G-Helper {g}" + (f" {kelvin}K" if kelvin else "") + (f" {dimming}%" if dimming < DIMMING_MAX else "")
+        data = color.build_profile(panel, g, gains, description=desc, when=1767225600)
         path = icc_dir() / name
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists() or path.read_bytes() != data:
@@ -195,7 +218,7 @@ class VisualControl:
             except OSError:
                 pass
 
-    def apply(self, visual: int, temp: int, gamut: int):
+    def apply(self, visual: int, temp: int, gamut: int, dimming: int | None = None):
         """Make the screen match. Raises DisplayError; nothing happens while HDR is on (upstream skips it too)."""
         d = self.d()
         try:
@@ -204,11 +227,21 @@ class VisualControl:
                 return
         except DisplayError:
             pass
-        plan = self.plan(visual, temp, gamut)
+        dim_val = self.dimming() if dimming is None else dimming
+        plan = self.plan(visual, temp, gamut, dim_val)
+        dim = plan.get("dimming", DIMMING_MAX)
         err = None
-        # night light
+        # night light / direct gamma (Niri)
         try:
-            if plan["night_light"]:
+            if d.gamma_supported() and not d.icc_supported():
+                if plan["night_light"] is not None or dim < DIMMING_MAX:
+                    base = color.temperature_gains(self.panel(), float(plan["night_light"])) if plan["night_light"] else None
+                    d.set_gamma(color.scale_gains(base, dim / 100.0))
+                    self.store.set("nl_ours", True)
+                elif self.store.get("nl_ours", False):
+                    d.set_gamma(None)
+                    self.store.set("nl_ours", False)
+            elif plan["night_light"]:
                 if not self.store.get("nl_ours", False):
                     self.store.set("nl_prev", d.set_night_light(plan["night_light"]))
                     self.store.set("nl_ours", True)
@@ -233,7 +266,7 @@ class VisualControl:
             else:
                 if not self.store.get("icc_ours", False):
                     self.store.set("icc_prev", self._own_state(d))
-                path = self.profile_file(*plan["profile"])
+                path = self.profile_file(*plan["profile"], dimming=dim)
                 d.icc_set(str(path), None)
                 self.store.set("icc_ours", True)
         except (DisplayError, OSError) as e:
@@ -270,17 +303,25 @@ class VisualControl:
         self._persist(v, t, gamut)
         self.apply(v, t, gamut)
 
+    def set_dimming(self, dimming: int):
+        dim = min(DIMMING_MAX, max(DIMMING_MIN, int(dimming)))
+        v, t, g = self.state()
+        self.store.set("dimming", dim)
+        self.store.save()
+        self.apply(v, t, g, dim)
+
     def init(self):
         """Re-apply the saved settings at start-up and after resume. Defaults are left alone (upstream skips
         them on init too), and simulated runs never touch the desktop."""
         if simulated() or not self.available():
             return
         v, t, g = self.state()
-        if v == self.default_visual() and t == DEFAULT_TEMP and g == GAMUT_NATIVE and not self.store.get("icc_ours") \
-                and not self.store.get("nl_ours"):
+        dim = self.dimming()
+        if (v == self.default_visual() and t == DEFAULT_TEMP and g == GAMUT_NATIVE and dim == DIMMING_MAX
+                and not self.store.get("icc_ours") and not self.store.get("nl_ours")):
             return
         try:
-            self.apply(v, t, g)
+            self.apply(v, t, g, dim)
         except DisplayError as e:
             log.warning("visual mode: %s", e)
 

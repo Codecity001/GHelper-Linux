@@ -398,6 +398,14 @@ class Desktop:
         """Constant Night Light at `kelvin` (returns the previous settings), or None to put `restore` back."""
         raise DisplayError(f"Night Light is not supported on {self.name}")
 
+    def gamma_supported(self) -> bool:
+        """Can this desktop apply per-channel 1D RGB gamma gains directly (e.g. zwlr_gamma_control_manager_v1)?"""
+        return False
+
+    def set_gamma(self, gains: tuple[float, float, float] | None):
+        """Apply per-channel 1D RGB gamma gains (0 < g <= 1), or None to restore the default ramp."""
+        raise DisplayError(f"gamma control is not supported on {self.name}")
+
     # colord (GNOME, X11): shared by those two backends
     def _colord_supported(self) -> bool:
         if not hasattr(self, "_colord_ok"):

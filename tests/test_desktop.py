@@ -368,6 +368,21 @@ def test_niri_color_temp_and_eyecare(monkeypatch, tmp_path):
     vc.apply(cv.DISABLED, cv.DEFAULT_TEMP, cv.GAMUT_NATIVE)
     assert spawned[1].terminated and d._gamma_proc is None
 
+    # Flicker-free dimming on Niri scales RGB gains directly via ghelper-gamma
+    assert d.gamma_supported() and vc.dimming_supported()
+    vc.set_visual(cv.DEFAULT, cv.DEFAULT_TEMP)
+    vc.set_dimming(70)
+    assert spawned[-1].argv[1:] == ["eDP-1", "0.700000", "0.700000", "0.700000"]
+    vc.set_visual(cv.DEFAULT, 30)                           # Warm (5200K) + 70% dimming
+    r, g, b = (float(x) for x in spawned[-1].argv[2:])
+    assert abs(r - 0.7) < 1e-4 and b < g < r
+    vc.set_visual(cv.EYECARE, cv.DEFAULT_TEMP)              # Eyecare (4500K) + 70% dimming
+    r2, g2, b2 = (float(x) for x in spawned[-1].argv[2:])
+    assert abs(r2 - 0.7) < 1e-4 and b2 < b                  # 4500K is warmer than 5200K
+    vc.set_visual(cv.DEFAULT, cv.DEFAULT_TEMP)
+    vc.set_dimming(100)
+    assert spawned[-1].terminated and d._gamma_proc is None
+
 
 def test_niri_turns_the_screen_off(monkeypatch):
     from ghelper_linux.backend import toggles

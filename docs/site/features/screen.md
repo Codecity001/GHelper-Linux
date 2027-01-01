@@ -114,9 +114,11 @@ A gamut profile only changes colours for colour-managed applications and, on KDE
 
 KWin ignores an ICC profile while **Wide Color Gamut** is on for the display: it uses the panel's EDID colours instead. So on KDE the app turns Wide Color Gamut off while one of its profiles is active, and turns it back on when you choose Disabled (or go back to the defaults), if it was on before. The profile describes the panel's real gamut, so colours stay accurate with Wide Color Gamut off. GNOME applies the colour temperature and exposes the profile to colour-managed applications, but does not convert untagged sRGB content.
 
-### Eyecare and Night Light
+### Eyecare, Night Light and Flicker-Free Dimming
 
 Where the desktop has a Night Light, Eyecare uses it as an always-on filter at 4500 K. This works on KDE and GNOME. The app remembers your earlier Night Light settings and puts them back when you leave Eyecare. Where there is no Night Light, Eyecare uses a warm colour profile instead. On Niri both color temperature and Eyecare go through `ghelper-gamma`, and stop when the app quits.
+
+The **Flicker-Free Dimming** slider (`40%–100%`) dims the panel in software by scaling the RGB gamma gains—through `ghelper-gamma` on Niri, or through the generated ICC profile's `vcgt` table on KDE Plasma 6.4+, GNOME (`colord`) and X11 (`colord`). Keeping the hardware backlight higher and dimming with this slider reduces low-duty-cycle OLED PWM flicker. Setting Visual Mode to **Disabled** or turning **HDR** on disables it.
 
 ### Where profiles are stored
 
@@ -139,7 +141,6 @@ These parts of the Windows screen features have no Linux interface:
 
 - ASUS Splendid presets Racing, Scenery, RTS/RPG, FPS, Cinema and E-Reading.
 - Downloading the ASUS colour profile packs.
-- The flicker-free dimming slider on OLED models.
 - ELMB on G835 models.
 - The HDR control button of the firmware.
 - HDR on Niri, wlroots compositors and X11.

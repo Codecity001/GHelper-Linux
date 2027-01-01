@@ -70,12 +70,15 @@ class Niri(Desktop):
     def set_output_enabled(self, name: str, on: bool):
         run(["niri", "msg", "output", name, "on" if on else "off"])
 
-    # ---- color temperature / Eyecare via zwlr_gamma_control_manager_v1
-    def night_light_supported(self) -> bool:
+    # ---- color temperature / Eyecare / software dimming via zwlr_gamma_control_manager_v1
+    def gamma_supported(self) -> bool:
         return bool(os.environ.get("WAYLAND_DISPLAY")) and gamma_helper() is not None
 
+    def night_light_supported(self) -> bool:
+        return self.gamma_supported()
+
     def color_temp_supported(self) -> bool:
-        return self.night_light_supported()
+        return self.gamma_supported()
 
     @staticmethod
     def _end(proc: subprocess.Popen) -> str:
@@ -100,6 +103,15 @@ class Niri(Desktop):
         if proc is not None:
             self._end(proc)
 
+    def _resolve_panel(self) -> str:
+        panel_name = self.panel()
+        if not panel_name:
+            info = self._panel_info()
+            panel_name = info["name"] if info else None
+        if not panel_name:
+            raise DisplayError("No built-in display found")
+        return panel_name
+
     def _panel_primaries(self, panel_name: str) -> color.Primaries:
         try:
             e = edid.read_panel(panel_name)
@@ -109,21 +121,16 @@ class Niri(Desktop):
             pass
         return color.SRGB
 
-    def set_night_light(self, kelvin: int | None, restore: dict | None = None) -> dict | None:
+    def set_gamma(self, gains: tuple[float, float, float] | None):
         with self._gamma_lock:
             self._stop_gamma()
-            if kelvin is None:
-                return None
+            if gains is None:
+                return
             exe = gamma_helper()
             if not exe:
                 raise DisplayError("ghelper-gamma helper not found")
-            panel_name = self.panel()
-            if not panel_name:
-                info = self._panel_info()
-                panel_name = info["name"] if info else None
-            if not panel_name:
-                raise DisplayError("No built-in display found")
-            r, g, b = color.temperature_gains(self._panel_primaries(panel_name), float(kelvin))
+            panel_name = self._resolve_panel()
+            r, g, b = gains
             try:
                 # its stdin is never written to: it closes when this app dies, however that happens, and the helper
                 # then exits instead of keeping the panel's gamma control from the next start
@@ -141,8 +148,16 @@ class Niri(Desktop):
             finally:
                 sel.close()
             if line != "ok":
-                raise DisplayError(self._end(proc) or "ghelper-gamma failed to apply color temperature")
+                raise DisplayError(self._end(proc) or "ghelper-gamma failed to apply gamma")
             proc.stdout.close()
             proc.stderr.close()
             self._gamma_proc = proc
+
+    def set_night_light(self, kelvin: int | None, restore: dict | None = None) -> dict | None:
+        if kelvin is None:
+            self.set_gamma(None)
             return None
+        panel_name = self._resolve_panel()
+        gains = color.temperature_gains(self._panel_primaries(panel_name), float(kelvin))
+        self.set_gamma(gains)
+        return None

@@ -558,3 +558,55 @@ def test_kde_night_light_writes_notify_kwin(monkeypatch):
     kde.KDE().set_night_light(4500)
     writes = [c for c in runs if c[0] == "kwriteconfig6"]
     assert writes and all("--notify" in c for c in writes)   # KWin 6.8 ignores Night Light changes otherwise
+
+
+def test_scale_gains():
+    assert color.scale_gains(None, 1.0) is None
+    assert color.scale_gains((1.0, 1.0, 1.0), 1.0) is None
+    assert color.scale_gains(None, 0.7) == (0.7, 0.7, 0.7)
+    scaled = color.scale_gains((1.0, 0.8, 0.6), 0.5)
+    assert scaled is not None and [round(v, 4) for v in scaled] == [0.5, 0.4, 0.3]
+
+
+def test_dimming_icc_plan_apply_and_init(monkeypatch, tmp_path):
+    monkeypatch.setenv("GHELPER_SYSFS_ROOT", str(GU605))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    d = VividDesktop()
+    c = color_visual.VisualControl(lambda: d)
+    assert c.dimming_supported() and c.dimming() == 100
+
+    # Default + Neutral + Native with 70% dimming writes a VCGT-only profile
+    c.set_dimming(70)
+    assert c.dimming() == 70
+    assert d.calls[-1][0] == "icc" and d.calls[-1][1].endswith("-native-0-d70.icc")
+    vcgt = color.read_vcgt(color.read_tags(Path(d.calls[-1][1]).read_bytes())["vcgt"])
+    assert all(ch[-1] == round(0.7 * 65535) for ch in vcgt)
+
+    # Vivid with dimming < 100 uses native ICC profile instead of turning colour management off
+    c.set_visual(color_visual.VIVID, color_visual.DEFAULT_TEMP)
+    assert d.calls[-1][0] == "icc" and d.calls[-1][1].endswith("-native-0-d70.icc")
+
+    # Eyecare with dimming < 100 uses Night Light for 4500K + ICC VCGT for dimming
+    c.set_visual(color_visual.EYECARE, color_visual.DEFAULT_TEMP)
+    assert ("nl", 4500, None) in d.calls and d.calls[-1][0] == "icc" and d.calls[-1][1].endswith("-native-0-d70.icc")
+
+    # Disabled turns both off
+    c.set_visual(color_visual.DISABLED, color_visual.DEFAULT_TEMP)
+    assert d.calls[-1][0] == "icc" and d.calls[-1][1] is None
+
+    # Clamping & returning to 100% in Default/Neutral/Native restores desktop profile
+    c.set_visual(color_visual.DEFAULT, color_visual.DEFAULT_TEMP)
+    c.set_dimming(10)
+    assert c.dimming() == color_visual.DIMMING_MIN
+    c.set_dimming(120)
+    assert c.dimming() == color_visual.DIMMING_MAX
+    assert d.calls[-1][0] == "icc" and d.calls[-1][1] is None
+
+    # init() re-applies saved dimming even when visual/temp/gamut are at defaults
+    c.store.set("dimming", 65)
+    d.calls.clear()
+    monkeypatch.delenv("GHELPER_SYSFS_ROOT")
+    monkeypatch.setattr(color_visual.VisualControl, "available", lambda self: True)
+    monkeypatch.setattr(color_visual.VisualControl, "edid", lambda self: edid.parse(EDID_BYTES))
+    c.init()
+    assert d.calls and d.calls[-1][0] == "icc" and d.calls[-1][1].endswith("-native-0-d65.icc")

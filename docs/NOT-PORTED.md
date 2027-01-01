@@ -15,10 +15,7 @@ Each entry: **feature** (upstream source) — reason. *Partial* means part of it
 - **Keystone sound scheme** (`app/Helpers/Keystone.cs`): switches a Windows sound scheme.
 
 ## No Linux interface
-- **Splendid / GameVisual modes** (`app/Display/VisualControl.cs`): *partial*. They run `AsusSplendid.exe`. Only what an ICC profile can express (gamut, colour temperature) is ported.
-- **Flicker-free / OLED DC dimming** (`app/Display/ScreenControl.cs`): the kernel exposes no interface for it.
-  KDE's `kscreen-doctor output.<name>.dimming.N` looks close but is PowerDevil's idle-dim ratio: PowerDevil's
-  Dim Display action sets it and restores it on wake, so a slider there would be undone after every idle dim.
+- **Splendid / GameVisual modes** (`app/Display/VisualControl.cs`): *partial*. They run `AsusSplendid.exe`. Only what an ICC profile or gamma ramp can express (gamut, colour temperature, software flicker-free dimming) is ported.
 - **Fan hysteresis** (ACPI `0x00110034`, `app/Fans.cs`): no kernel attribute exposes it.
 - **CPU core enable/disable** (ACPI `0x001200D2`): mainline `asus-armoury` doesn't expose it.
 - **Intel undervolt**: upstream only undervolts AMD, and the voltage MSR is locked on current Intel CPUs.
@@ -283,9 +280,6 @@ Upstream: `app/Display/*` (ScreenControl, VisualControl, ScreenCCD, ColorProfile
   panel *is* sRGB/P3 with nothing doing the conversion, so colours would be wrong. We generate the profiles from the panel's own
   EDID primaries instead, offline. (If the opt-in download is wanted later it must store under `~/.local/share/ghelper-linux/icc`
   and only be used for its measured primaries.)
-- **Flicker-free dimming slider on OLED models** (`VisualControl.SetBrightness`, Splendid dimming commands) — no kernel or
-  desktop interface; there is nothing for `asus-armoury` to expose (live attribute list on a GU605CW: boot_sound,
-  charge_mode, dgpu_disable, gpu_mux_mode, nv_*, panel_overdrive, ppt_*; no dimming attribute).
 - **ELMB** (`ScreenELMB.cs`, models G835LXG/G835LWG) — upstream writes DPCD register 0x44C through the Intel/NVIDIA AUX
   channel. On Linux that is `/dev/drm_dp_aux*`, which needs root; the root helper has no entry for it. Decision: not added. Raw DisplayPort AUX writes from a root helper can put a
   panel in a bad state, and nobody here has a G835 to verify the register; revisit with a tester who owns one.

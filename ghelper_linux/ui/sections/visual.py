@@ -1,17 +1,18 @@
-"""panelGamma: Visual Mode, colour temperature and gamut (Settings.InitVisual).
+"""panelGamma: Visual Mode, colour temperature, gamut and flicker-free dimming (Settings.InitVisual).
 
 Upstream drives AsusSplendid; here the same three combo boxes apply ICC profiles generated from the panel's EDID
-(backend/color_visual.py) through the desktop (KDE kscreen-doctor, GNOME/X11 colord) and Night Light for Eyecare.
-Hidden when the desktop cannot load a profile. The flicker-free dimming slider of OLED models is not ported."""
+(backend/color_visual.py) through the desktop (KDE kscreen-doctor, GNOME/X11 colord), Night Light for Eyecare,
+and direct Wayland gamma ramps on Niri. Flicker-free dimming scales the RGB gamma gains (40%–100%).
+Hidden when the desktop cannot load a profile or control gamma."""
 from __future__ import annotations
 
 import logging
 
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ...backend import color_visual as cv
 from ...backend import display
-from ..theme import combo, px, title_row
+from ..theme import Slider, combo, px, title_row
 from .base import Section, cell, panel, table
 
 log = logging.getLogger("ghelper")
@@ -41,6 +42,26 @@ class VisualSection(Section):
         self.gamut_cell = g.itemAtPosition(0, 2).widget()
         lay.addLayout(g)
         self.table_w = [self.combo.parentWidget(), self.temp.parentWidget(), self.gamut_cell]
+        self.dim_box = QWidget()
+        dlay = QVBoxLayout(self.dim_box)
+        dlay.setContentsMargins(px(4), px(6), px(4), px(2))
+        dlay.setSpacing(px(2))
+        drow = QHBoxLayout()
+        drow.setContentsMargins(0, 0, 0, 0)
+        self.dim_label = QLabel("Flicker-Free Dimming")
+        self.dim_value = QLabel(f"{cv.DIMMING_MAX}%")
+        self.dim_value.setObjectName("dark")
+        drow.addWidget(self.dim_label)
+        drow.addStretch(1)
+        drow.addWidget(self.dim_value)
+        dlay.addLayout(drow)
+        self.dim_slider = Slider(cv.DIMMING_MIN, cv.DIMMING_MAX, 1)
+        self.dim_slider.setPageStep(5)
+        self.dim_slider.setValue(cv.DIMMING_MAX)
+        self.dim_slider.setToolTip(
+            "Software gamma dimming (40%–100%). Keep hardware backlight higher to reduce OLED PWM flicker.")
+        dlay.addWidget(self.dim_slider)
+        lay.addWidget(self.dim_box)
         self.label = QLabel(HDR_TEXT)                              # labelVisual
         self.label.setObjectName("tip")
         self.label.setWordWrap(True)
@@ -52,6 +73,8 @@ class VisualSection(Section):
         self.combo.currentIndexChanged.connect(self.set_visual)
         self.temp.currentIndexChanged.connect(self.set_visual)
         self.gamut.currentIndexChanged.connect(self.set_gamut)
+        self.dim_slider.valueChanged.connect(self._dim_label)
+        self.dim_slider.sliderReleased.connect(self.set_dimming)
 
     slow = True                 # HDR state: the Screen section's prefetch() has just read it
 
@@ -64,6 +87,9 @@ class VisualSection(Section):
                 c.addItem(text, k)
             c.blockSignals(False)
         self.gamut_cell.setVisible(self.gamut.count() > 1)
+
+    def _dim_label(self, v: int):
+        self.dim_value.setText(f"{v}%")
 
     def present(self) -> bool:
         return not self.ctl.cfg.get("hide_visual") and self.vc.available()
@@ -82,9 +108,11 @@ class VisualSection(Section):
         self.label.setVisible(hdr_on)
         for w in self.table_w:
             w.setVisible(not hdr_on and (w is not self.gamut_cell or self.gamut.count() > 1))
+        self.dim_box.setVisible(not hdr_on and self.vc.dimming_supported())
         if self.combo.count() == 0:
             return
         v, t, g = self.vc.state()
+        dim = self.vc.dimming()
         for c in (self.combo, self.temp, self.gamut):
             c.blockSignals(True)
         self._select(self.combo, v)
@@ -92,6 +120,10 @@ class VisualSection(Section):
         self._select(self.gamut, g)
         for c in (self.combo, self.temp, self.gamut):
             c.blockSignals(False)
+        self.dim_slider.blockSignals(True)
+        self.dim_slider.setValue(dim)
+        self.dim_slider.blockSignals(False)
+        self._dim_label(dim)
         self.visualise_disabled(v)
 
     def visualise_disabled(self, v):
@@ -100,6 +132,7 @@ class VisualSection(Section):
         name = self.vc.visual_modes().get(v)
         self.temp.setEnabled(name not in ("Disabled", "Eyecare"))
         self.gamut.setEnabled(name not in ("Disabled", "Vivid"))
+        self.dim_slider.setEnabled(name != "Disabled")
 
     def set_visual(self, _i=None):
         v, t = self.combo.currentData(), self.temp.currentData()
@@ -119,3 +152,13 @@ class VisualSection(Section):
             self.vc.set_gamut(int(g))
         except Exception as e:  # noqa: BLE001
             self.win.err("Changing gamut", e)
+
+    def set_dimming(self):
+        v = int(self.dim_slider.value())
+        self._dim_label(v)
+        if v == self.vc.dimming():
+            return
+        try:
+            self.vc.set_dimming(v)
+        except Exception as e:  # noqa: BLE001
+            self.win.err("Changing flicker-free dimming", e)

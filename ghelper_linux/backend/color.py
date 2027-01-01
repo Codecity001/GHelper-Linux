@@ -191,6 +191,14 @@ def temperature_gains(panel: Primaries, kelvin: float, neutral: float = NEUTRAL_
     return tuple(min(1.0, (g / peak) ** (1.0 / gamma)) for g in lin)  # type: ignore[return-value]
 
 
+def scale_gains(gains: Vec | None, scale: float) -> Vec | None:
+    """Scale per-channel encoded gains by `scale` in (0, 1]. Returns None when all channels stay at 1.0."""
+    s = min(1.0, max(0.05, float(scale)))
+    base = gains if gains is not None else (1.0, 1.0, 1.0)
+    out = tuple(min(1.0, g * s) for g in base)  # type: ignore[assignment]
+    return out if any(g < 0.9999 for g in out) else None
+
+
 # ---------------------------------------------------------------- ICC v2 writer
 def _s15(v: float) -> bytes:
     return struct.pack(">i", int(round(v * 65536.0)))

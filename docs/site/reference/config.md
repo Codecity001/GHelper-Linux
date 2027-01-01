@@ -99,6 +99,7 @@ This table lists the keys that matter most. Values are `0` or `1` for switches, 
 | `min_rate`, `max_rate` | Refresh rates in Hz for the low and high choices. The app picks the nearest rate the panel offers. |
 | `overdrive`, `no_overdrive` | The last overdrive setting, and the option that keeps it off. |
 | `optimal_brightness` | 0 off, 1 on always, 2 on battery. |
+| `dimming` | Flicker-free software gamma dimming in percent (`40` to `100`, default `100`). |
 | `hide_visual` | Hide the visual mode section. |
 | `fan_rpm` | Show fan speed as RPM instead of percent. |
 | `fan_clamp` | "Clamp to grid": keep each fan curve point inside its 10 degree column. |
